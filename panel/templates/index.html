@@ -781,6 +781,13 @@ const DECO_FPS = (() => {
 })();
 const DECO_FRAME_MS = 1000 / DECO_FPS;
 
+// The full-window background effect (rain/gears) is the single most expensive
+// canvas: it repaints the entire screen every frame, in CPU software on hosts
+// whose browser can't GPU-accelerate 2D (the fanless beyla kiosk). Draw it once
+// as a static backdrop by default — the look survives, the per-frame repaint
+// doesn't. Opt back into animation with ?bg=anim.
+const ANIMATE_BG = new URLSearchParams(location.search).get('bg') === 'anim';
+
 // Throttled requestAnimationFrame for the decorative loops. Drives `cb` at
 // ~DECO_FPS regardless of display refresh. `cb` must NOT reschedule itself —
 // rafDeco owns the loop. Returns a handle; call .cancel() to stop.
@@ -1762,7 +1769,7 @@ function startBgEffect(name) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       gears.forEach(g => drawGear(g, t * g.speed));
     }
-    raf = rafDeco(frame);
+    if (ANIMATE_BG) raf = rafDeco(frame); else frame(0);
 
   } else if (name === 'rain') {
     const drops = Array.from({length: 80}, () => ({
@@ -1786,7 +1793,7 @@ function startBgEffect(name) {
         if (d.y > canvas.height) { d.y = -d.len; d.x = Math.random() * canvas.width; }
       });
     }
-    raf = rafDeco(frame);
+    if (ANIMATE_BG) raf = rafDeco(frame); else frame();
   }
 
   return () => { running = false; if (raf) raf.cancel(); ctx.clearRect(0,0,canvas.width,canvas.height); };
