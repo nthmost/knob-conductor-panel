@@ -768,6 +768,33 @@ let currentTheme = 'bladerunner';
 let bgStop = null;
 let _streamStartTs = 0;
 
+// ─────────────────────────────────────────────
+// Decorative-animation frame cap
+// beyla drives the HDMI kiosk from a fanless Intel N100. The canvas loops below
+// (bg rain/gears, entropy scope, Tesla coils, arc storm) are the dominant heat
+// source — left at the display rate they pin the package at its ~12 W power cap
+// and 95 °C. Drive them through rafDeco() at a low fixed rate instead. Override
+// per-session with ?fps=NN (e.g. open ?fps=30 on a cool machine for smoothness).
+const DECO_FPS = (() => {
+  const q = parseInt(new URLSearchParams(location.search).get('fps'), 10);
+  return Number.isFinite(q) && q > 0 ? q : 12;
+})();
+const DECO_FRAME_MS = 1000 / DECO_FPS;
+
+// Throttled requestAnimationFrame for the decorative loops. Drives `cb` at
+// ~DECO_FPS regardless of display refresh. `cb` must NOT reschedule itself —
+// rafDeco owns the loop. Returns a handle; call .cancel() to stop.
+function rafDeco(cb) {
+  let last = -Infinity, rafId = 0, stopped = false;
+  function tick(ts) {
+    if (stopped) return;
+    rafId = requestAnimationFrame(tick);
+    if (ts - last >= DECO_FRAME_MS) { last = ts; cb(ts); }
+  }
+  rafId = requestAnimationFrame(tick);
+  return { cancel() { stopped = true; cancelAnimationFrame(rafId); } };
+}
+
 function setTheme(name) {
   if (!THEMES[name]) return;
   currentTheme = name;
@@ -1040,14 +1067,13 @@ function startEntropyScope() {
       stateEl.style.textShadow = `0 0 8px ${labelColor}`;
     }
 
-    _entropyRaf = requestAnimationFrame(frame);
   }
 
-  _entropyRaf = requestAnimationFrame(frame);
+  _entropyRaf = rafDeco(frame);
 }
 
 function stopEntropyScope() {
-  if (_entropyRaf) { cancelAnimationFrame(_entropyRaf); _entropyRaf = null; }
+  if (_entropyRaf) { _entropyRaf.cancel(); _entropyRaf = null; }
 }
 
 // ─────────────────────────────────────────────
@@ -1217,18 +1243,17 @@ function startCoilAnim(id) {
       ctx.restore();
     }
 
-    entry.raf = requestAnimationFrame(frame);
   }
 
   coilAnims[id] = entry;
-  entry.raf = requestAnimationFrame(frame);
+  entry.raf = rafDeco(frame);
 }
 
 function stopCoilAnim(id) {
   const entry = coilAnims[id];
   if (entry) {
     entry.stopped = true;
-    if (entry.raf) cancelAnimationFrame(entry.raf);
+    if (entry.raf) entry.raf.cancel();
     delete coilAnims[id];
   }
   const canvas = document.getElementById(`coil-canvas-${id}`);
@@ -1736,9 +1761,8 @@ function startBgEffect(name) {
       t = ts;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       gears.forEach(g => drawGear(g, t * g.speed));
-      raf = requestAnimationFrame(frame);
     }
-    raf = requestAnimationFrame(frame);
+    raf = rafDeco(frame);
 
   } else if (name === 'rain') {
     const drops = Array.from({length: 80}, () => ({
@@ -1761,12 +1785,11 @@ function startBgEffect(name) {
         d.y += d.speed;
         if (d.y > canvas.height) { d.y = -d.len; d.x = Math.random() * canvas.width; }
       });
-      raf = requestAnimationFrame(frame);
     }
-    raf = requestAnimationFrame(frame);
+    raf = rafDeco(frame);
   }
 
-  return () => { running = false; cancelAnimationFrame(raf); ctx.clearRect(0,0,canvas.width,canvas.height); };
+  return () => { running = false; if (raf) raf.cancel(); ctx.clearRect(0,0,canvas.width,canvas.height); };
 }
 
 // ─────────────────────────────────────────────
@@ -1841,15 +1864,14 @@ function startArcStorm(intensity) {
       if (_arcStormClearTimer) clearTimeout(_arcStormClearTimer);
       _arcStormClearTimer = setTimeout(() => { if (_arcStormActive) ctx.clearRect(0, 0, W, H); }, 80 + Math.random() * 120);
     }
-    _arcStormRaf = requestAnimationFrame(frame);
   }
-  _arcStormRaf = requestAnimationFrame(frame);
+  _arcStormRaf = rafDeco(frame);
 }
 
 function stopArcStorm() {
   if (!_arcStormActive) return;
   _arcStormActive = false;
-  if (_arcStormRaf) { cancelAnimationFrame(_arcStormRaf); _arcStormRaf = null; }
+  if (_arcStormRaf) { _arcStormRaf.cancel(); _arcStormRaf = null; }
   if (_arcStormClearTimer) { clearTimeout(_arcStormClearTimer); _arcStormClearTimer = null; }
   const cv = document.getElementById('arc-overlay');
   if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
