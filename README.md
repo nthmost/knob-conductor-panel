@@ -194,6 +194,46 @@ The bundled workflows in `workflows/register_workflows.py` illustrate all panel 
 | `knob-modulation` | DO_WHILE (30x) | Gauge oscillation |
 | `knob-storm` | FORK_JOIN chaos | All widgets, full-panel alert |
 
+## Performance & kiosk tuning
+
+The panel is deliberately animation-heavy: a full-window background effect
+(rain/gears), a Lissajous entropy scope with a phosphor trail, per-instrument
+Tesla-coil lightning, and an arc-storm overlay. Each is an HTML canvas redrawn
+on its own `requestAnimationFrame` loop. On a desktop GPU this is free; on a
+**low-power / fanless kiosk host** (e.g. an Intel N100 mini-PC driving an HDMI
+wall display) it can peg the CPU, because Firefox paints Canvas2D in **software
+(Skia) on the CPU by default on Linux** — the GPU compositor never touches the
+per-frame drawing.
+
+Two in-page knobs keep that in check (both default to the low-power choice):
+
+| URL param | Default | Effect |
+|---|---|---|
+| `?fps=NN` | `12` | Frame cap for **all** decorative loops, applied via the shared `rafDeco()` throttle. Raise (e.g. `?fps=30`) on a machine with headroom. |
+| `?bg=anim` | *(static)* | The full-window background canvas is the most expensive (it repaints the whole screen every frame), so it's drawn **once as a static backdrop** by default. `?bg=anim` restores the animation. |
+
+All decorative loops route through `rafDeco()` (in `panel/templates/index.html`)
+rather than calling `requestAnimationFrame` directly — add new ones the same way
+so they inherit the cap.
+
+### Getting Canvas2D onto the GPU
+
+To move canvas drawing off the CPU, set these in the kiosk browser's Firefox
+profile `user.js` (then restart the browser):
+
+```js
+user_pref("layout.frame_rate", 30);                 // Firefox-wide fps cap
+user_pref("gfx.canvas.accelerated", true);
+user_pref("gfx.canvas.accelerated.force-enabled", true);  // bypass the blocklist
+user_pref("gfx.webrender.all", true);
+user_pref("webgl.force-enabled", true);
+```
+
+Caveat for single-chip hosts: on an SoC where the CPU and iGPU share one power/
+thermal budget (like the N100), GPU-accelerating the canvas shifts *which block*
+does the work but keeps the heat in the same package — the thermal win is modest.
+On those hosts, reducing the work (`?fps`, `?bg`) matters more than moving it.
+
 ## API endpoints
 
 ### Read
