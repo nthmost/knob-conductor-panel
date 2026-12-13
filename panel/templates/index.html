@@ -98,13 +98,12 @@
   #nb-status-widget.open #nb-status-pip {
     background: #00ff88;
     box-shadow: 0 0 8px #00ff88, 0 0 20px rgba(0,255,136,0.3);
-    animation: nb-pulse 2s ease-in-out infinite alternate;
+    /* pulse: decoPulses() */
   }
   #nb-status-widget.closed #nb-status-pip {
     background: #ff2040;
     box-shadow: 0 0 6px rgba(255,32,64,0.4);
   }
-  @keyframes nb-pulse { from { opacity: 1; } to { opacity: 0.6; } }
   #nb-status-label {
     font-family: var(--font-mono, monospace);
     font-size: 0.55rem;
@@ -183,15 +182,15 @@
   #np-playing-indicator .bar {
     width: 4px;
     background: #00e5ff;
-    animation: bounce 0.8s ease-in-out infinite alternate;
+    /* bounce is driven at DECO_FPS by decoPulses() (JS), not a CSS infinite
+       animation: those keep the compositor drawing 60 fps forever. */
     box-shadow: 0 0 6px #00e5ff;
   }
-  #np-playing-indicator .bar:nth-child(1) { height: 8px;  animation-delay: 0s;    animation-duration: 0.7s; }
-  #np-playing-indicator .bar:nth-child(2) { height: 14px; animation-delay: 0.15s; animation-duration: 0.5s; }
-  #np-playing-indicator .bar:nth-child(3) { height: 10px; animation-delay: 0.3s;  animation-duration: 0.9s; }
-  #np-playing-indicator .bar:nth-child(4) { height: 16px; animation-delay: 0.1s;  animation-duration: 0.6s; }
-  #np-playing-indicator.paused .bar { animation: none; height: 4px !important; }
-  @keyframes bounce { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+  #np-playing-indicator .bar:nth-child(1) { height: 8px;  }
+  #np-playing-indicator .bar:nth-child(2) { height: 14px; }
+  #np-playing-indicator .bar:nth-child(3) { height: 10px; }
+  #np-playing-indicator .bar:nth-child(4) { height: 16px; }
+  #np-playing-indicator.paused .bar { height: 4px !important; }
 
   #np-source-badge {
     display: inline-block;
@@ -306,10 +305,9 @@
     letter-spacing: 0.12em;
     color: #ff003c;
     text-shadow: 0 0 8px #ff003c;
-    animation: dj-pulse 1.1s ease-in-out infinite alternate;
+    /* pulse: decoPulses() */
   }
   #np-dj-badge.active { display: block; }
-  @keyframes dj-pulse { from { opacity: 1; } to { opacity: 0.3; } }
 
   #np-genre-badge {
     display: none;
@@ -320,10 +318,9 @@
     letter-spacing: 0.12em;
     color: #00ff88;
     text-shadow: 0 0 8px #00ff88;
-    animation: genre-pulse 2s ease-in-out infinite alternate;
+    /* pulse: decoPulses() */
   }
   #np-genre-badge.active { display: block; }
-  @keyframes genre-pulse { from { opacity: 1; } to { opacity: 0.5; } }
 
   /* ── Current Program bar ── */
   #np-next-bar {
@@ -804,12 +801,44 @@ function rafDeco(cb) {
   function tick(ts) {
     if (stopped) return;
     cb(ts);
-    const spent = performance.now() - ts;
+    // Wake on a shared DECO_FRAME_MS grid so every deco loop draws in the
+    // same browser frame instead of each forcing its own.
     timerId = setTimeout(() => { rafId = requestAnimationFrame(tick); },
-                         Math.max(0, DECO_FRAME_MS - spent));
+                         DECO_FRAME_MS - (performance.now() % DECO_FRAME_MS));
   }
   rafId = requestAnimationFrame(tick);
   return { cancel() { stopped = true; clearTimeout(timerId); cancelAnimationFrame(rafId); } };
+}
+
+// Looping pulses (equalizer bars, status pip, DJ/genre badges), driven at
+// DECO_FPS. These were CSS `infinite` animations; any never-ending animation,
+// even a compositor-only one, keeps the browser + GNOME drawing 60 fps
+// forever (~195 Mcycles/s on the beyla kiosk for the equalizer alone).
+// Same values, durations, delays and alternate ease-in-out as the old CSS.
+// An element is only touched while it `matches` its active state.
+const DECO_PULSES = [
+  { el: '#np-playing-indicator .bar:nth-child(1)', when: '#np-playing-indicator:not(.paused) .bar', prop: 'scaleY', from: 0.3, to: 1, dur: 0.7, delay: 0 },
+  { el: '#np-playing-indicator .bar:nth-child(2)', when: '#np-playing-indicator:not(.paused) .bar', prop: 'scaleY', from: 0.3, to: 1, dur: 0.5, delay: 0.15 },
+  { el: '#np-playing-indicator .bar:nth-child(3)', when: '#np-playing-indicator:not(.paused) .bar', prop: 'scaleY', from: 0.3, to: 1, dur: 0.9, delay: 0.3 },
+  { el: '#np-playing-indicator .bar:nth-child(4)', when: '#np-playing-indicator:not(.paused) .bar', prop: 'scaleY', from: 0.3, to: 1, dur: 0.6, delay: 0.1 },
+  { el: '#nb-status-pip',  when: '#nb-status-widget.open #nb-status-pip', prop: 'opacity', from: 1, to: 0.6, dur: 2,   delay: 0 },
+  { el: '#np-dj-badge',    when: '#np-dj-badge.active',                   prop: 'opacity', from: 1, to: 0.3, dur: 1.1, delay: 0 },
+  { el: '#np-genre-badge', when: '#np-genre-badge.active',                prop: 'opacity', from: 1, to: 0.5, dur: 2,   delay: 0 },
+];
+function decoPulses() {
+  const ease = x => (1 - Math.cos(Math.PI * x)) / 2;   // ≈ CSS ease-in-out
+  return rafDeco(ts => {
+    const t = ts / 1000;
+    for (const p of DECO_PULSES) {
+      const el = p._el || (p._el = document.querySelector(p.el));
+      if (!el) continue;
+      const style = p.prop === 'scaleY' ? 'transform' : 'opacity';
+      if (!el.matches(p.when)) { if (el.style[style]) el.style[style] = ''; continue; }
+      const c = Math.max(0, t - p.delay) / p.dur, k = Math.floor(c), f = c - k;
+      const v = p.from + (p.to - p.from) * ease(k % 2 === 0 ? f : 1 - f);
+      el.style[style] = p.prop === 'scaleY' ? `scaleY(${v.toFixed(3)})` : v.toFixed(3);
+    }
+  });
 }
 
 function setTheme(name) {
@@ -2212,6 +2241,7 @@ window.addEventListener('DOMContentLoaded', () => {
   _intervals.push(setInterval(updateRadio, 5000));
   startCountdown();
   _initStreamRecovery();
+  decoPulses();
   startEntropyScope();
   fetch('/api/entropy').then(r => r.json()).then(d => { _entropyTarget = d.value; }).catch(() => {});
   fetch('/api/noisebridge').then(r => r.json()).then(applyNBStatus).catch(() => {});
