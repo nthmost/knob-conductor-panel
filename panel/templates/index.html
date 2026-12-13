@@ -235,8 +235,12 @@
   #np-progress-fill {
     height: 100%;
     background: linear-gradient(90deg, #003344, #00e5ff);
-    transition: width 1s linear;
+    /* Remaining time is a transform (scaleX), stepped once a second with no
+       transition: a width change relaid out + repainted the page every second
+       (~290 Mcycles/s on the beyla kiosk), and a 1s linear glide would keep
+       the compositor drawing 60 fps forever. */
     width: 100%;
+    transform-origin: left center;
     box-shadow: 0 0 6px #00e5ff;
   }
   #np-time-row {
@@ -2015,7 +2019,7 @@ function tickCountdown() {
   if (remEl)  remEl.textContent  = fmtSecs(cur);
   if (elapEl) elapEl.textContent = fmtSecs(elap);
   if (fill && _npInitial > 0) {
-    fill.style.width = Math.max(0, (cur / _npInitial) * 100) + '%';
+    fill.style.transform = `scaleX(${Math.max(0, cur / _npInitial)})`;  // not width: see #np-progress-fill
   }
 }
 
