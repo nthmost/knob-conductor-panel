@@ -1,0 +1,71 @@
+{
+  "description": "Poll Icecast, blink stream LED",
+  "enforceSchema": true,
+  "inputParameters": [],
+  "inputTemplate": {},
+  "maskedFields": [],
+  "metadata": {},
+  "name": "knob-stream-pulse",
+  "outputParameters": {},
+  "ownerEmail": "knob@noisebridge.net",
+  "restartable": true,
+  "schemaVersion": 2,
+  "tasks": [
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "connectionTimeOut": 3000,
+          "method": "GET",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8000/status-json.xsl"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_get_icecast",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "get_icecast",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "color": "blue"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/blink/0"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_blink_stream",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "blink_stream",
+      "type": "HTTP"
+    }
+  ],
+  "timeoutPolicy": "ALERT_ONLY",
+  "timeoutSeconds": 0,
+  "variables": {},
+  "version": 1,
+  "workflowStatusListenerEnabled": false
+}

@@ -1,0 +1,157 @@
+{
+  "description": "Modulation index sweep and analysis",
+  "enforceSchema": true,
+  "inputParameters": [],
+  "inputTemplate": {},
+  "maskedFields": [],
+  "metadata": {},
+  "name": "knob-modulation",
+  "outputParameters": {},
+  "ownerEmail": "knob@noisebridge.net",
+  "restartable": true,
+  "schemaVersion": 2,
+  "tasks": [
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "message": "\ud83d\udcca  MODULATION ANALYSIS STARTED",
+            "source": "RF"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/ticker"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_mod_start",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "mod_start",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {},
+      "joinOn": [],
+      "loopCondition": "if ($.loop_mod['iteration'] < 30) { true; } else { false; }",
+      "loopOver": [
+        {
+          "asyncComplete": false,
+          "decisionCases": {},
+          "defaultCase": [],
+          "defaultExclusiveJoinTask": [],
+          "forkTasks": [],
+          "inputParameters": {
+            "http_request": {
+              "body": {
+                "_meta": {
+                  "label": "Modulation Index",
+                  "section": "RF MONITORING"
+                },
+                "value": "${loop_mod.output.iteration * 3 + 10}"
+              },
+              "connectionTimeOut": 3000,
+              "method": "POST",
+              "readTimeOut": 3000,
+              "uri": "http://localhost:8082/api/gauge/modulation-idx"
+            }
+          },
+          "joinOn": [],
+          "loopOver": [],
+          "name": "http_mod_step",
+          "onStateChange": {},
+          "optional": false,
+          "permissive": false,
+          "startDelay": 0,
+          "taskReferenceName": "mod_step",
+          "type": "HTTP"
+        }
+      ],
+      "name": "loop_mod",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "loop_mod",
+      "type": "DO_WHILE"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "_meta": {
+              "label": "Modulation Index",
+              "section": "RF MONITORING"
+            },
+            "value": 78
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/gauge/modulation-idx"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_mod_settle",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "mod_settle",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "message": "\ud83d\udcca  MODULATION NOMINAL \u2014 78% index",
+            "source": "RF"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/ticker"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_mod_done",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "mod_done",
+      "type": "HTTP"
+    }
+  ],
+  "timeoutPolicy": "ALERT_ONLY",
+  "timeoutSeconds": 0,
+  "variables": {},
+  "version": 1,
+  "workflowStatusListenerEnabled": false
+}

@@ -1,0 +1,458 @@
+{
+  "description": "EBS weekly test sequence \u2014 knife, coil, all clear",
+  "enforceSchema": true,
+  "inputParameters": [],
+  "inputTemplate": {},
+  "maskedFields": [],
+  "metadata": {},
+  "name": "knob-ebs-check",
+  "outputParameters": {},
+  "ownerEmail": "knob@noisebridge.net",
+  "restartable": true,
+  "schemaVersion": 2,
+  "tasks": [
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "message": "\ud83d\udea8  EBS TEST SEQUENCE INITIATED",
+            "source": "EBS"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/ticker"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_ebs_init",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "ebs_init",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "_meta": {
+              "label": "EBS Relay",
+              "section": "AUDIO ROUTING"
+            },
+            "position": "closed"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/knife/ebs-relay"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_ebs_knife_close",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "ebs_knife_close",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "_meta": {
+              "label": "EBS Coil",
+              "section": "AUDIO ROUTING"
+            },
+            "state": "on"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/coil/ebs-coil"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_ebs_coil_on",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "ebs_coil_on",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [
+        [
+          {
+            "asyncComplete": false,
+            "decisionCases": {},
+            "defaultCase": [],
+            "defaultExclusiveJoinTask": [],
+            "forkTasks": [],
+            "inputParameters": {
+              "http_request": {
+                "body": {
+                  "_meta": {
+                    "label": "EBS Alert",
+                    "section": "TRANSMITTERS"
+                  },
+                  "color": "red",
+                  "state": "on"
+                },
+                "connectionTimeOut": 3000,
+                "method": "POST",
+                "readTimeOut": 3000,
+                "uri": "http://localhost:8082/api/lamp/ebs-alert-r"
+              }
+            },
+            "joinOn": [],
+            "loopOver": [],
+            "name": "http_ebs_lamp_r",
+            "onStateChange": {},
+            "optional": false,
+            "permissive": false,
+            "startDelay": 0,
+            "taskReferenceName": "ebs_lamp_r",
+            "type": "HTTP"
+          }
+        ],
+        [
+          {
+            "asyncComplete": false,
+            "decisionCases": {},
+            "defaultCase": [],
+            "defaultExclusiveJoinTask": [],
+            "forkTasks": [],
+            "inputParameters": {
+              "http_request": {
+                "body": {
+                  "_meta": {
+                    "label": "EBS Alert",
+                    "section": "TRANSMITTERS"
+                  },
+                  "color": "amber",
+                  "state": "on"
+                },
+                "connectionTimeOut": 3000,
+                "method": "POST",
+                "readTimeOut": 3000,
+                "uri": "http://localhost:8082/api/lamp/ebs-alert-a"
+              }
+            },
+            "joinOn": [],
+            "loopOver": [],
+            "name": "http_ebs_lamp_a",
+            "onStateChange": {},
+            "optional": false,
+            "permissive": false,
+            "startDelay": 0,
+            "taskReferenceName": "ebs_lamp_a",
+            "type": "HTTP"
+          }
+        ],
+        [
+          {
+            "asyncComplete": false,
+            "decisionCases": {},
+            "defaultCase": [],
+            "defaultExclusiveJoinTask": [],
+            "forkTasks": [],
+            "inputParameters": {
+              "http_request": {
+                "body": {
+                  "color": "red"
+                },
+                "connectionTimeOut": 3000,
+                "method": "POST",
+                "readTimeOut": 3000,
+                "uri": "http://localhost:8082/api/blink/24"
+              }
+            },
+            "joinOn": [],
+            "loopOver": [],
+            "name": "http_ebs_b0",
+            "onStateChange": {},
+            "optional": false,
+            "permissive": false,
+            "startDelay": 0,
+            "taskReferenceName": "ebs_b0",
+            "type": "HTTP"
+          }
+        ],
+        [
+          {
+            "asyncComplete": false,
+            "decisionCases": {},
+            "defaultCase": [],
+            "defaultExclusiveJoinTask": [],
+            "forkTasks": [],
+            "inputParameters": {
+              "http_request": {
+                "body": {
+                  "color": "red"
+                },
+                "connectionTimeOut": 3000,
+                "method": "POST",
+                "readTimeOut": 3000,
+                "uri": "http://localhost:8082/api/blink/25"
+              }
+            },
+            "joinOn": [],
+            "loopOver": [],
+            "name": "http_ebs_b1",
+            "onStateChange": {},
+            "optional": false,
+            "permissive": false,
+            "startDelay": 0,
+            "taskReferenceName": "ebs_b1",
+            "type": "HTTP"
+          }
+        ],
+        [
+          {
+            "asyncComplete": false,
+            "decisionCases": {},
+            "defaultCase": [],
+            "defaultExclusiveJoinTask": [],
+            "forkTasks": [],
+            "inputParameters": {
+              "http_request": {
+                "body": {
+                  "color": "amber"
+                },
+                "connectionTimeOut": 3000,
+                "method": "POST",
+                "readTimeOut": 3000,
+                "uri": "http://localhost:8082/api/blink/26"
+              }
+            },
+            "joinOn": [],
+            "loopOver": [],
+            "name": "http_ebs_b2",
+            "onStateChange": {},
+            "optional": false,
+            "permissive": false,
+            "startDelay": 0,
+            "taskReferenceName": "ebs_b2",
+            "type": "HTTP"
+          }
+        ]
+      ],
+      "inputParameters": {},
+      "joinOn": [],
+      "loopOver": [],
+      "name": "fork_ebs_alert",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "fork_ebs_alert",
+      "type": "FORK_JOIN"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {},
+      "joinOn": [
+        "ebs_lamp_r",
+        "ebs_lamp_a",
+        "ebs_b2"
+      ],
+      "loopOver": [],
+      "name": "join_ebs_alert",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "join_ebs_alert",
+      "type": "JOIN"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "_meta": {
+              "label": "EBS Coil",
+              "section": "AUDIO ROUTING"
+            },
+            "state": "off"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/coil/ebs-coil"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_ebs_coil_off",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "ebs_coil_off",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "_meta": {
+              "label": "EBS Relay",
+              "section": "AUDIO ROUTING"
+            },
+            "position": "open"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/knife/ebs-relay"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_ebs_knife_open",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "ebs_knife_open",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "_meta": {
+              "label": "EBS Alert",
+              "section": "TRANSMITTERS"
+            },
+            "color": "red",
+            "state": "off"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/lamp/ebs-alert-r"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_ebs_lamp_clear_r",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "ebs_lamp_clear_r",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "_meta": {
+              "label": "EBS Alert",
+              "section": "TRANSMITTERS"
+            },
+            "color": "amber",
+            "state": "off"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/lamp/ebs-alert-a"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_ebs_lamp_clear_a",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "ebs_lamp_clear_a",
+      "type": "HTTP"
+    },
+    {
+      "asyncComplete": false,
+      "decisionCases": {},
+      "defaultCase": [],
+      "defaultExclusiveJoinTask": [],
+      "forkTasks": [],
+      "inputParameters": {
+        "http_request": {
+          "body": {
+            "message": "\u2705  EBS TEST COMPLETE \u2014 ALL CLEAR \u2014 BROADCAST NOMINAL",
+            "source": "EBS"
+          },
+          "connectionTimeOut": 3000,
+          "method": "POST",
+          "readTimeOut": 3000,
+          "uri": "http://localhost:8082/api/ticker"
+        }
+      },
+      "joinOn": [],
+      "loopOver": [],
+      "name": "http_ebs_clear",
+      "onStateChange": {},
+      "optional": false,
+      "permissive": false,
+      "startDelay": 0,
+      "taskReferenceName": "ebs_clear",
+      "type": "HTTP"
+    }
+  ],
+  "timeoutPolicy": "ALERT_ONLY",
+  "timeoutSeconds": 0,
+  "variables": {},
+  "version": 1,
+  "workflowStatusListenerEnabled": false
+}
