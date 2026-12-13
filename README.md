@@ -111,7 +111,7 @@ See [docs/apache-proxy.md](docs/apache-proxy.md) to proxy through Apache with Le
 
 ### 5. Continuous deployment (optional)
 
-`deploy.sh` runs via cron every minute on the host — pulls `origin/main`, restarts the service if there are new commits, and reinstalls deps if `requirements.txt` changed.
+`deploy.sh` runs via cron every minute on the host (expects the clone at `/home/nthmost/projects/git/knob-conductor-panel` with its venv at `venv/` inside it; override with `VENV=`) — pulls `origin/main`, restarts the service if there are new commits, and reinstalls deps if `requirements.txt` changed.
 
 ## Configuration
 

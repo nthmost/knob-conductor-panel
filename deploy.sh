@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO=/home/nthmost/projects/git/knob-conductor-panel
-VENV=/home/nthmost/panel-env
+VENV=${VENV:-$REPO/venv}
 SERVICE=knob-panel.service
 LOGFILE=/home/nthmost/panel-deploy.log
 
