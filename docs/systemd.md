@@ -24,22 +24,3 @@ Then:
 sudo systemctl daemon-reload
 sudo systemctl enable --now panel
 ```
-
-## Conductor OSS service
-
-Create `/etc/systemd/system/conductor.service`:
-
-```ini
-[Unit]
-Description=Conductor OSS Workflow Engine
-After=network.target mysql.service
-
-[Service]
-User=YOUR_USER
-ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/conductor-mc/conductor-server-boot.jar
-WorkingDirectory=/opt/conductor-mc
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-```

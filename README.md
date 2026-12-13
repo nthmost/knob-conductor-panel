@@ -1,6 +1,6 @@
 # knob-conductor-panel
 
-A real-time radio station monitoring panel built on [Conductor OSS](https://github.com/conductor-oss/conductor) and FastAPI. Designed for display on a dedicated screen at the station — no mouse or keyboard required.
+A real-time radio station monitoring panel built on FastAPI. Designed for display on a dedicated screen at the station — no mouse or keyboard required.
 
 Originally built for **KNOB 87.9 FM** at [Noisebridge](https://www.noisebridge.net/), San Francisco's hackerspace.
 
@@ -15,13 +15,13 @@ Live at **knob.nthmost.net**
 - **Live DJ detection** — pulsing red badge when a DJ connects via Icecast/Shoutcast
 - **Genre Mode** — green pulsing badge in now-playing card, program bar shows active genre, lamp indicator in STREAM section; controllable from `/control` panel
 - **Listener LEDs** — channels 0-7 on rack A glow green, one LED per active listener
-- **Activity monitor** — scrolling log of track changes, DJ events, space open/closed, infrastructure alerts, and Conductor workflow events
+- **Activity monitor** — scrolling log of track changes, DJ events, space open/closed, infrastructure alerts, and panel effect events
 - **Entropy scope** — Lissajous oscilloscope reflecting composite system activity (CPU, memory, event velocity, listeners, DJ status)
 - **Site health heartbeats** — three-tier monitoring of noisebridge.net and noisebridge.eu (UP / IMPACTED / DOWN) with ECG-style waveforms
 - **WiFi signal monitor** — signal quality bars from `/proc/net/wireless`
 - **Network blinken** — LEDs 8-15 (rx, blue) and 16-31 (tx, amber) driven by real network traffic
-- **Instrument panel** — gauges, lamps, knife switches, tesla coils, and blinken-lights driven by Conductor workflows
-- **Conductor workflows** — radio-themed workflows (RF scanning, carrier checks, signal routing) that keep the panel looking alive
+- **Instrument panel** — gauges, lamps, knife switches, tesla coils, and blinken-lights driven by the panel effects
+- **Panel effects** — radio-themed sequences (RF scanning, carrier checks, signal routing, storms) that keep the panel looking alive, run in-process on a cron-like schedule (`panel/effects.py`)
 - **LLM-discoverable** — HTML comments, meta tags, and `/api` discovery endpoint guide LLMs to the radio API spec
 
 ## Architecture
@@ -34,8 +34,7 @@ Icecast / Liquidsoap
                               |
                         SQLite (WAL)
                               |
-                     Conductor OSS (port 8888)
-                       workflows via cron
+                  effects.py (in-process scheduler)
 ```
 
 ### Backend pollers
@@ -71,7 +70,6 @@ Icecast / Liquidsoap
 ## Requirements
 
 - Python 3.11+
-- [Conductor OSS](https://github.com/conductor-oss/conductor) (any persistence backend; MySQL/MariaDB recommended)
 - Icecast 2.x streaming server
 - Liquidsoap (optional — for live DJ detection via telnet)
 - A radio HTTP API that returns now-playing JSON (see [API contract](#radio-api-contract))
@@ -102,24 +100,10 @@ uvicorn main:app --host 0.0.0.0 --port 8082
 
 Or run as a systemd service — see [docs/systemd.md](docs/systemd.md).
 
-### 3. Register Conductor workflows
+### 3. Effects
 
-With Conductor OSS running:
-
-```bash
-python3 workflows/register_workflows.py
-```
-
-This registers radio-themed workflows. To fire them on a schedule, add them to crontab:
-
-```cron
-*/1  * * * * curl -sf -X POST 'http://localhost:8888/api/workflow' -H 'Content-Type: application/json' -d '{"name":"knob-stream-pulse","version":1,"input":{}}' > /dev/null 2>&1
-*/2  * * * * curl -sf -X POST 'http://localhost:8888/api/workflow' -H 'Content-Type: application/json' -d '{"name":"knob-signal-route","version":1,"input":{}}' > /dev/null 2>&1
-*/3  * * * * curl -sf -X POST 'http://localhost:8888/api/workflow' -H 'Content-Type: application/json' -d '{"name":"knob-freq-scan","version":1,"input":{}}' > /dev/null 2>&1
-*/5  * * * * curl -sf -X POST 'http://localhost:8888/api/workflow' -H 'Content-Type: application/json' -d '{"name":"knob-carrier-check","version":1,"input":{}}' > /dev/null 2>&1
-*/7  * * * * curl -sf -X POST 'http://localhost:8888/api/workflow' -H 'Content-Type: application/json' -d '{"name":"knob-modulation","version":1,"input":{}}' > /dev/null 2>&1
-*/10 * * * * curl -sf -X POST 'http://localhost:8888/api/workflow' -H 'Content-Type: application/json' -d '{"name":"knob-storm","version":1,"input":{}}' > /dev/null 2>&1
-```
+Nothing to set up: the panel's effects (see [Panel effects](#panel-effects)) start with the
+app and fire on their own schedule. `GET /api/effects` shows their state.
 
 ### 4. Expose publicly (optional)
 
@@ -135,7 +119,8 @@ All config is via environment variables (or `.env` file):
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CONDUCTOR_URL` | `http://localhost:8888` | Conductor OSS base URL |
+| `HA_URL` | `http://homeassistant.local:8123` | Home Assistant checked by `knob-ha-watchdog` (no auth; GETs `/manifest.json`) |
+| `EFFECT_STEP_SECS` | `0.25` | Pause between effect steps (paces gauge sweeps) |
 | `PANEL_DB` | `/home/nthmost/panel/panel.db` | SQLite database path |
 | `RADIO_API_URL` | `http://localhost:8081` | Radio control API (empty string disables radio features) |
 | `LIQUIDSOAP_HOST` | `localhost` | Liquidsoap telnet host |
@@ -180,19 +165,30 @@ The panel ships with two themes:
 
 Themes are CSS custom-property files in `panel/static/themes/`. Add your own by following the same variable structure. To lock to a single theme, set `data-theme` on `<html>` and remove the switcher buttons.
 
-### Conductor workflows
+### Panel effects
 
-The bundled workflows in `workflows/register_workflows.py` illustrate all panel widget types:
+`panel/effects.py` holds the effects that keep the panel alive. Each is a short async
+function that updates instruments directly, scheduled like cron (`*/N` minutes, aligned to
+the clock). They were Conductor OSS workflows until the 2026-12 beyla rebuild; the port is
+1:1 (same instruments, values, ticker messages, blink channels and cadence). The old
+Conductor definitions are in git history under `workflows/definitions/`.
 
-| Workflow | Pattern | Widgets |
+| Effect | Every | What it does |
 |---|---|---|
-| `knob-stream-pulse` | Simple HTTP | Gauge, Lamp |
-| `knob-radio-sync` | Simple HTTP | Gauge, Lamp |
-| `knob-freq-scan` | DO_WHILE (20x) | Gauge, Lamp |
-| `knob-carrier-check` | FORK_JOIN | 4x Lamp, Gauge |
-| `knob-signal-route` | Sequential | 4x Lamp in sequence |
-| `knob-modulation` | DO_WHILE (30x) | Gauge oscillation |
-| `knob-storm` | FORK_JOIN chaos | All widgets, full-panel alert |
+| `knob-stream-pulse` | 1 min | GET Icecast status, blink LED 0 |
+| `knob-radio-sync` | 1 min | GET radio API now-playing, blink LED 1 |
+| `knob-signal-route` | 2 min | AUTODJ → Node A/B → Output lamps, blinks 16–19, modulation 73 |
+| `knob-freq-scan` | 3 min | Freq Scan lamp, frequency gauge sweep 5→100 (blink 4 each step), ticker |
+| `knob-carrier-check` | 5 min | TX α/β/γ/δ lamps + SNR 87 + blinks 8–11 in parallel, tickers |
+| `knob-ha-watchdog` | 5 min | HA liveness → HA Status lamp green/red + ticker |
+| `knob-modulation` | 7 min | Modulation index sweep 13→100, settle at 78, tickers |
+| `knob-storm` | 10 min | Everything red/amber at once, then recover to nominal |
+| `knob-ebs-check` | manual | EBS relay closes, coil fires, alert lamps, all clear |
+
+Control: `POST /api/effects/{name}` fires one now; `…/pause` and `…/resume` toggle its
+schedule (the `knob-` prefix is optional). An instrument whose `conductor_ref` column names
+an effect is bound to it: that switch/knife pauses/resumes it and `/api/action/trigger/{id}`
+fires it. (The column keeps its old name so existing `panel.db` files still work.)
 
 ## Performance & kiosk tuning
 
@@ -273,7 +269,10 @@ All instrument endpoints accept an optional `_meta` object: `{"label": "...", "s
 
 | Endpoint | Description |
 |----------|-------------|
-| `POST /api/storm` | Trigger knob-storm workflow |
+| `POST /api/storm` | Fire the knob-storm effect |
+| `GET /api/effects` | Effect schedule + last run/error |
+| `POST /api/effects/{name}` | Fire an effect now |
+| `POST /api/effects/{name}/pause` · `/resume` | Pause/resume an effect's schedule |
 | `POST /api/reset` | Clear all state and ticker |
 | `DELETE /api/instrument/{id}` | Remove an instrument |
 
@@ -283,6 +282,7 @@ All instrument endpoints accept an optional `_meta` object: `{"label": "...", "s
 knob-conductor-panel/
   panel/
     main.py                       # FastAPI app + background pollers
+    effects.py                    # Panel effects + their schedule
     templates/
       index.html                  # Main dashboard (SSE, canvas rendering)
       control.html                # Admin control panel
@@ -291,8 +291,6 @@ knob-conductor-panel/
       themes/
         bladerunner.css           # Cyan neon theme
         steampunk.css             # Brass/wood theme
-  workflows/
-    register_workflows.py         # Conductor workflow definitions
   components/
     nowplaying-card.html          # Reusable now-playing component
   docs/

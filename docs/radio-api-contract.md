@@ -1,6 +1,6 @@
 # Radio API Contract
 
-This document defines the API contract between the KNOB Conductor Panel
+This document defines the API contract between the KNOB Panel
 and the KNOB Radio Control API (nbradio). Both systems are deployed on
 beyla but are independent repos that can run separately.
 

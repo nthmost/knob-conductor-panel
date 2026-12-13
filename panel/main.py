@@ -1,6 +1,7 @@
 """
 Control Panel — FastAPI backend
-SSE + SQLite state, instrument auto-registration, Conductor write-back,
+SSE + SQLite state, instrument auto-registration, in-process panel effects
+(effects.py — formerly Conductor workflows),
 Radio now-playing poller, play history, DJ takeover detection
 """
 import asyncio
@@ -17,7 +18,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-CONDUCTOR_URL = os.getenv("CONDUCTOR_URL", "http://localhost:8888")
+import effects
+
 DB_PATH       = os.getenv("PANEL_DB", "/home/nthmost/panel/panel.db")
 PANEL_DIR     = os.path.dirname(os.path.abspath(__file__))
 
@@ -776,6 +778,10 @@ async def lifespan(app: FastAPI):
     asyncio.create_task(entropy_poller())
     asyncio.create_task(noisebell_poller())
     asyncio.create_task(ft_poller())
+    effects.panel.update = _update
+    effects.panel.ticker = _ticker
+    effects.panel.blink  = _blink
+    asyncio.create_task(effects.scheduler())
     yield
 
 app = FastAPI(lifespan=lifespan)
@@ -1092,12 +1098,7 @@ async def post_heartbeat(id: str, request: Request):
 async def post_signal(id: str, request: Request):
     return await _update("signal", id, await request.json())
 
-@app.post("/api/ticker")
-async def post_ticker(request: Request):
-    body = await request.json()
-    message = body.get("message", "")
-    source  = body.get("source")
-    milestone = body.get("milestone", False)
+async def _ticker(message: str, source: str | None, milestone: bool = False):
     with db_connect() as conn:
         add_ticker(conn, message, source)
         conn.commit()
@@ -1105,14 +1106,23 @@ async def post_ticker(request: Request):
                                        "ts": time.time(), "milestone": milestone})
     return {"ok": True}
 
+async def _blink(channel: int, color: str = "amber"):
+    await broker.broadcast("blink", {
+        "channel": max(0, min(31, channel)),
+        "color": color,
+    })
+    return {"ok": True}
+
+@app.post("/api/ticker")
+async def post_ticker(request: Request):
+    body = await request.json()
+    return await _ticker(body.get("message", ""), body.get("source"),
+                         body.get("milestone", False))
+
 @app.post("/api/blink/{channel}")
 async def post_blink(channel: int, request: Request):
     body = await request.json()
-    await broker.broadcast("blink", {
-        "channel": max(0, min(31, channel)),
-        "color": body.get("color", "amber"),
-    })
-    return {"ok": True}
+    return await _blink(channel, body.get("color", "amber"))
 
 @app.get("/api/knob/{id}")
 def get_knob(id: str):
@@ -1120,68 +1130,78 @@ def get_knob(id: str):
         return get_state(conn, id) or {"value": 50}
 
 # ---------------------------------------------------------------------------
-# Routes — write-back to Conductor
+# Routes — operator actions -> panel effects
+#
+# An instrument's `conductor_ref` column (name kept for DB compatibility) may
+# name an effect (e.g. "knob-storm"): switch up / knife closed resumes that
+# effect's schedule, down / open pauses it; a trigger fires it once.
 # ---------------------------------------------------------------------------
+
+def _effect_ref(id: str) -> str | None:
+    with db_connect() as conn:
+        row = conn.execute("SELECT conductor_ref FROM instruments WHERE id = ?", (id,)).fetchone()
+    return dict(row)["conductor_ref"] if row else None
+
+def _set_paused(ref: str | None, paused: bool) -> dict:
+    e = effects.get(ref) if ref else None
+    if not e:
+        return {"ok": True, "effect": None}
+    e.paused = paused
+    return {"ok": True, "effect": e.name, "action": "pause" if paused else "resume"}
 
 @app.post("/api/action/switch/{id}")
 async def action_switch(id: str, request: Request):
     body = await request.json()
     position = body.get("position", "down")
     with db_connect() as conn:
-        row = conn.execute("SELECT conductor_ref FROM instruments WHERE id = ?", (id,)).fetchone()
-        ref = dict(row)["conductor_ref"] if row else None
         set_state(conn, id, {"position": position})
         conn.commit()
     val = {"position": position}
     await broker.broadcast("state_changed", {"id": id, "kind": "switch", "value": val})
     await check_milestones("switch", val)
-    if ref:
-        action = "resume" if position == "up" else "pause"
-        try:
-            async with httpx.AsyncClient() as client:
-                await client.put(f"{CONDUCTOR_URL}/api/scheduler/schedules/{ref}/{action}", timeout=4.0)
-        except Exception as e:
-            return {"ok": True, "conductor_error": str(e)}
-        return {"ok": True, "conductor_ref": ref, "action": action}
-    return {"ok": True, "conductor_ref": ref}
+    return _set_paused(_effect_ref(id), paused=(position != "up"))
 
 @app.post("/api/action/knife/{id}")
 async def action_knife(id: str, request: Request):
     body = await request.json()
     position = body.get("position", "open")
     with db_connect() as conn:
-        row = conn.execute("SELECT conductor_ref FROM instruments WHERE id = ?", (id,)).fetchone()
-        ref = dict(row)["conductor_ref"] if row else None
         set_state(conn, id, {"position": position})
         conn.commit()
     val = {"position": position}
     await broker.broadcast("state_changed", {"id": id, "kind": "knife", "value": val})
     await check_milestones("knife", val)
-    if ref:
-        action = "resume" if position == "closed" else "pause"
-        try:
-            async with httpx.AsyncClient() as client:
-                await client.put(f"{CONDUCTOR_URL}/api/scheduler/schedules/{ref}/{action}", timeout=4.0)
-        except Exception as e:
-            return {"ok": True, "conductor_error": str(e)}
-        return {"ok": True, "conductor_ref": ref, "action": action}
-    return {"ok": True, "conductor_ref": None}
+    return _set_paused(_effect_ref(id), paused=(position != "closed"))
 
 @app.post("/api/action/trigger/{id}")
-async def action_trigger(id: str, request: Request):
-    body = await request.json()
-    with db_connect() as conn:
-        row = conn.execute("SELECT conductor_ref FROM instruments WHERE id = ?", (id,)).fetchone()
-        ref = dict(row)["conductor_ref"] if row else None
-    if ref:
-        try:
-            async with httpx.AsyncClient() as client:
-                r = await client.post(f"{CONDUCTOR_URL}/api/workflow/{ref}",
-                                      json=body.get("input", {}), timeout=4.0)
-            return {"ok": True, "workflow_id": r.json()}
-        except Exception as e:
-            return {"ok": False, "error": str(e)}
-    return {"ok": False, "error": "no conductor_ref set"}
+async def action_trigger(id: str):
+    ref = _effect_ref(id)
+    if ref and effects.trigger(ref):
+        return {"ok": True, "effect": ref}
+    return {"ok": False, "error": "no effect bound to this instrument"}
+
+# ---------------------------------------------------------------------------
+# Effects
+# ---------------------------------------------------------------------------
+
+@app.get("/api/effects")
+def list_effects():
+    return {"effects": effects.status(), "step_secs": effects.STEP_SECS}
+
+@app.post("/api/effects/{name}")
+async def run_effect(name: str):
+    if effects.trigger(name):
+        return {"ok": True, "effect": name}
+    return Response(status_code=404, content=json.dumps({"ok": False, "error": "unknown effect"}),
+                    media_type="application/json")
+
+@app.post("/api/effects/{name}/pause")
+async def pause_effect(name: str):
+    return _set_paused(name, True) if effects.get(name) else {"ok": False, "error": "unknown effect"}
+
+@app.post("/api/effects/{name}/resume")
+async def resume_effect(name: str):
+    return _set_paused(name, False) if effects.get(name) else {"ok": False, "error": "unknown effect"}
 
 # ---------------------------------------------------------------------------
 # Admin
@@ -1189,17 +1209,9 @@ async def action_trigger(id: str, request: Request):
 
 @app.post("/api/storm")
 async def trigger_storm():
-    """Trigger the knob-storm workflow via Conductor."""
-    try:
-        async with httpx.AsyncClient() as client:
-            r = await client.post(
-                f"{CONDUCTOR_URL}/api/workflow",
-                json={"name": "knob-storm", "version": 1, "input": {}},
-                timeout=4.0,
-            )
-        return {"ok": True, "workflow_id": r.json()}
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
+    """Fire the knob-storm effect now."""
+    effects.trigger("knob-storm")
+    return {"ok": True, "effect": "knob-storm"}
 
 @app.post("/api/reset")
 async def reset():

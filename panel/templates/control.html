@@ -183,9 +183,18 @@
   <h2>Trigger Storm</h2>
   <div class="control-group">
     <p style="color:var(--text-dim); font-size:0.75rem; margin-bottom:0.8rem; font-family:var(--font-mono);">
-      Fire the full-panel chaos sequence via Conductor. All gauges peg, transmitters go red, then recover.
+      Fire the full-panel chaos sequence. All gauges peg, transmitters go red, then recover.
     </p>
     <button class="btn btn-danger" onclick="fireStorm()">FIRE STORM</button>
+  </div>
+
+  <!-- ── EBS test ── -->
+  <h2>EBS Test</h2>
+  <div class="control-group">
+    <p style="color:var(--text-dim); font-size:0.75rem; margin-bottom:0.8rem; font-family:var(--font-mono);">
+      Run the EBS test sequence: relay closes, coil fires, alert lamps, then all clear.
+    </p>
+    <button class="btn btn-danger" onclick="api('POST', '/api/effects/ebs-check')">RUN EBS TEST</button>
   </div>
 
   <!-- ── Quick Blink ── -->

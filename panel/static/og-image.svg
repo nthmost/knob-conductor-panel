@@ -117,5 +117,5 @@
 
   <!-- Footer -->
   <text x="60" y="585" font-family="monospace" font-size="12" letter-spacing="3" fill="#0a2a3a">github.com/nthmost/knob-conductor-panel</text>
-  <text x="1140" y="585" font-family="monospace" font-size="12" letter-spacing="2" fill="#0a2a3a" text-anchor="end">CONDUCTOR OSS  ·  FASTAPI  ·  NOISEBRIDGE</text>
+  <text x="1140" y="585" font-family="monospace" font-size="12" letter-spacing="2" fill="#0a2a3a" text-anchor="end">FASTAPI  ·  NOISEBRIDGE</text>
 </svg>

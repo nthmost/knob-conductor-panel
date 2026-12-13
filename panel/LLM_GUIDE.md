@@ -62,8 +62,8 @@ table of `panel.db`. They appear in two ways:
 widget, you must do **both**:
 - Update `panel.db` (delete row, or change `section`/`label`/`created_at`)
 - Find and update the **source that registers it**, otherwise the next
-  push will recreate or revert it. Sources are often Conductor workflow
-  definitions or external scripts on beyla (search the network for
+  push will recreate or revert it. Sources are usually `panel/effects.py`
+  or external scripts on beyla (search the network for
   `/api/<kind>/<the-id>` POSTs in journalctl).
 
 **Sections** are display-only groupings; widget *order* within a
@@ -101,7 +101,7 @@ journalctl for `POST /api/.../<id>` to find the caller.
 The naive `UPDATE instruments SET section = …` works *until* the next
 external push, which re-runs `ensure_instrument` and reverts the
 section back to whatever the pusher specified. Fix: update the source
-pusher (typically a Conductor workflow definition) first, then SQL the
+pusher (usually `panel/effects.py`) first, then SQL the
 DB to align immediately. **This pitfall is documented because it's
 already cost two debugging sessions.**
 
@@ -157,7 +157,7 @@ You'll see every API hit + every state change.
 | Symptom | Likely cause |
 |---|---|
 | You edited `~/panel/main.py` on beyla, nothing changed | That's the stale dir. Edit `~/projects/git/knob-conductor-panel/panel/main.py` (or push to repo, deploy.sh auto-deploys). |
-| You changed a widget's section, it snapped back | An external pusher re-registers with the old section. Fix the pusher (Conductor workflow def or external script). |
+| You changed a widget's section, it snapped back | An external pusher re-registers with the old section. Fix the pusher (`panel/effects.py` or external script). |
 | Widget disappeared but came back | Same as above — something is re-POSTing the widget every N seconds. |
 | `panel.service` won't stay up | That's the orphan unit. Stop/disable it. The live one is `knob-panel.service`. |
 | Local DB edits don't appear in API | You're editing `~/panel/panel.db` (stale). The live DB is `~/panel-data/panel.db`. |
@@ -170,8 +170,7 @@ You'll see every API hit + every state change.
 - Memory notes (if you're Claude with auto-memory):
   `~/.claude/projects/-Users-nthmost-projects-nthmost-systems/memory/project_beyla_repo_map.md`
 - Radio API contract (separate repo): https://github.com/nthmost/nbradio
-- Conductor workflows definitions: `workflows/` in this repo + the
-  `register_*` scripts in `~/projects/noisebridge-ha/` on beyla
+- Panel effects (formerly Conductor workflows): `panel/effects.py`
 
 If you do something destructive (revert, restart loop, etc.), check
 `git reflog` immediately — the repo is auto-deployed, so a bad push
