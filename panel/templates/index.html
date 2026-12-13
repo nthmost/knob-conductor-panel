@@ -1895,7 +1895,7 @@ function setBar(barId, valId, pct, val) {
   const el  = document.getElementById(valId);
   if (!bar || !el) return;
   const p = Math.max(0, Math.min(100, pct));
-  bar.style.width = p + '%';
+  bar.style.transform = `scaleX(${p / 100})`;  // not width: see .metric-bar-fill in base.css
   el.textContent = val;
   const cls = p >= 90 ? 'crit' : p >= 70 ? 'warn' : '';
   bar.className = 'metric-bar-fill' + (cls ? ' ' + cls : '');

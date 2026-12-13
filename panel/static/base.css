@@ -340,10 +340,15 @@ html, body {
   height: 100%;
   background: var(--accent-primary);
   border-radius: 2px;
-  transition: width 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+  /* Fill level is a transform (scaleX), not width: a width change forces a
+     page-wide relayout + repaint every update (~190 Mcycles/s on the beyla
+     kiosk); a transform is applied by the compositor alone. */
+  width: 100%;
+  transform-origin: left center;
+  transition: transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94),
               background 0.4s;
-  width: 0%;
 }
+#m-cpu-bar, #m-mem-bar { transform: scaleX(0); }
 .metric-bar-fill.warn { background: var(--lamp-on-amber, #C8960C); }
 .metric-bar-fill.crit { background: var(--lamp-on-red, #ff4040); }
 .metric-delta {
