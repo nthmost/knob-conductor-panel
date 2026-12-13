@@ -791,15 +791,21 @@ const ANIMATE_BG = new URLSearchParams(location.search).get('bg') === 'anim';
 // Throttled requestAnimationFrame for the decorative loops. Drives `cb` at
 // ~DECO_FPS regardless of display refresh. `cb` must NOT reschedule itself —
 // rafDeco owns the loop. Returns a handle; call .cancel() to stop.
+//
+// Sleeps between frames with setTimeout and takes ONE requestAnimationFrame per
+// drawn frame. (Re-requesting rAF every display frame and skipping most of them
+// kept the browser's rendering loop awake at 60 Hz: ~15 Mcycles/s on beyla for nothing.)
 function rafDeco(cb) {
-  let last = -Infinity, rafId = 0, stopped = false;
+  let rafId = 0, timerId = 0, stopped = false;
   function tick(ts) {
     if (stopped) return;
-    rafId = requestAnimationFrame(tick);
-    if (ts - last >= DECO_FRAME_MS) { last = ts; cb(ts); }
+    cb(ts);
+    const spent = performance.now() - ts;
+    timerId = setTimeout(() => { rafId = requestAnimationFrame(tick); },
+                         Math.max(0, DECO_FRAME_MS - spent));
   }
   rafId = requestAnimationFrame(tick);
-  return { cancel() { stopped = true; cancelAnimationFrame(rafId); } };
+  return { cancel() { stopped = true; clearTimeout(timerId); cancelAnimationFrame(rafId); } };
 }
 
 function setTheme(name) {

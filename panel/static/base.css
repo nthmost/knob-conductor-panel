@@ -342,11 +342,12 @@ html, body {
   border-radius: 2px;
   /* Fill level is a transform (scaleX), not width: a width change forces a
      page-wide relayout + repaint every update (~190 Mcycles/s on the beyla
-     kiosk); a transform is applied by the compositor alone. */
+     kiosk). And it snaps rather than eases: any running animation, even a
+     compositor-only one, drives full 60 fps frames for its duration (a 0.8s
+     ease every 2s cost ~75 Mcycles/s). */
   width: 100%;
   transform-origin: left center;
-  transition: transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-              background 0.4s;
+  transition: background 0.4s;
 }
 #m-cpu-bar, #m-mem-bar { transform: scaleX(0); }
 .metric-bar-fill.warn { background: var(--lamp-on-amber, #C8960C); }
