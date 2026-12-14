@@ -53,12 +53,18 @@
   --bg-effect-opacity: 0.15;
 }
 
-/* corner cuts instead of border-radius */
+/* corner cuts instead of border-radius.
+   The polygon runs 1px OUTSIDE the box edges: with the clip edge exactly on the 1px
+   border, fractional (flex) layout positions made the top/right border pixels round
+   in and out of the clip whenever anything reflowed (clock/stats every second), so
+   the outlines flickered. Corner cuts are unchanged. */
 .card {
-  clip-path: polygon(8px 0%, 100% 0%, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0% 100%, 0% 8px);
+  clip-path: polygon(8px -1px, calc(100% + 1px) -1px, calc(100% + 1px) calc(100% - 8px),
+                     calc(100% - 8px) calc(100% + 1px), -1px calc(100% + 1px), -1px 8px);
 }
 .blinken-rack {
-  clip-path: polygon(6px 0%, 100% 0%, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0% 100%, 0% 6px);
+  clip-path: polygon(6px -1px, calc(100% + 1px) -1px, calc(100% + 1px) calc(100% - 6px),
+                     calc(100% - 6px) calc(100% + 1px), -1px calc(100% + 1px), -1px 6px);
 }
 
 /* scan line overlay on card surfaces */
