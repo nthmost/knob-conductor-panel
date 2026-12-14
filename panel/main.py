@@ -8,6 +8,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import time
 from collections import deque
@@ -886,15 +887,35 @@ def add_ticker(conn, message: str, source: str | None):
 # Routes — page
 # ---------------------------------------------------------------------------
 
+_STATIC_REF = re.compile(r"(/static/[\w./-]+\.(?:css|js))(?=[\"'])")
+
+def _render_page(name: str) -> HTMLResponse:
+    """Serve a page with cache-busted /static CSS/JS links.
+
+    StaticFiles sends ETag/Last-Modified but no Cache-Control, so browsers could keep
+    an old base.css after a deploy (e.g. remote viewers never got the .steady
+    listener-LED style). Each link gets ?v=<file mtime>, and the HTML itself is
+    no-cache, so a deploy is picked up on the next page load.
+    """
+    with open(os.path.join(PANEL_DIR, "templates", name)) as f:
+        html = f.read()
+
+    def bust(m):
+        path = os.path.join(PANEL_DIR, m.group(1).lstrip("/"))
+        try:
+            return f"{m.group(1)}?v={int(os.path.getmtime(path))}"
+        except OSError:
+            return m.group(1)
+
+    return HTMLResponse(_STATIC_REF.sub(bust, html), headers={"Cache-Control": "no-cache"})
+
 @app.get("/", response_class=HTMLResponse)
 async def index():
-    with open(os.path.join(PANEL_DIR, "templates/index.html")) as f:
-        return f.read()
+    return _render_page("index.html")
 
 @app.get("/control", response_class=HTMLResponse)
 async def control():
-    with open(os.path.join(PANEL_DIR, "templates/control.html")) as f:
-        return f.read()
+    return _render_page("control.html")
 
 # ---------------------------------------------------------------------------
 # Routes — SSE
