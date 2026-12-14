@@ -67,7 +67,10 @@ html, body {
   padding: 0.6rem 1rem 0.8rem;
   background: var(--panel-surface);
   position: relative;
-  overflow-x: auto;
+  /* not a scroll container: overflow-x:auto gave each rack its own WebKit scroll
+     layer, and with the theme's clip-path its outline intermittently dropped out
+     when the LEDs inside repainted. 16 LEDs fit; clip instead of scrolling. */
+  overflow: hidden;
 }
 .blinken-rack-label {
   font-family: var(--font-display);
