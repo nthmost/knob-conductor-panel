@@ -126,6 +126,20 @@
     color: #ff2040;
     text-shadow: 0 0 6px rgba(255,32,64,0.3);
   }
+  /* noisebell reports "offline": its door sensor isn't reporting (status unknown) */
+  #nb-status-widget.offline {
+    border-color: #ffaa00;
+    box-shadow: 0 0 12px rgba(255,170,0,0.1);
+  }
+  #nb-status-widget.offline #nb-status-pip {
+    background: #ffaa00;
+    box-shadow: 0 0 6px rgba(255,170,0,0.4);
+  }
+  #nb-status-widget.offline #nb-status-value {
+    color: #ffaa00;
+    font-size: 0.85rem;
+    text-shadow: 0 0 6px rgba(255,170,0,0.3);
+  }
 
   /* signal bars */
   .signal-bars {
@@ -2080,13 +2094,17 @@ function applyNBStatus(d) {
   if (!widget || !value) return;
 
   const status = d.status || 'unknown';
-  widget.classList.remove('open', 'closed');
+  widget.classList.remove('open', 'closed', 'offline');
   if (status === 'open') {
     widget.classList.add('open');
     value.textContent = 'OPEN';
   } else if (status === 'closed') {
     widget.classList.add('closed');
     value.textContent = 'CLOSED';
+  } else if (status === 'offline') {
+    // noisebell is up but its door sensor at NB isn't reporting
+    widget.classList.add('offline');
+    value.textContent = 'SENSOR OFFLINE';
   } else {
     value.textContent = '—';
   }
@@ -2097,9 +2115,12 @@ function applyNBStatus(d) {
     const mins = Math.floor((Date.now() / 1000 - d.since) / 60);
     if (mins < 60) {
       label.textContent = `NOISEBRIDGE · ${mins}m`;
-    } else {
+    } else if (mins < 24 * 60) {
       const hrs = Math.floor(mins / 60);
       label.textContent = `NOISEBRIDGE · ${hrs}h ${mins % 60}m`;
+    } else {
+      const days = Math.floor(mins / 1440);
+      label.textContent = `NOISEBRIDGE · ${days}d ${Math.floor((mins % 1440) / 60)}h`;
     }
   }
 }
