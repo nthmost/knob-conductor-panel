@@ -42,7 +42,7 @@ Icecast / Liquidsoap
 | Poller | Interval | Data source | Drives |
 |--------|----------|-------------|--------|
 | `radio_poller` | 3s | Radio API `/api/now-playing` | Now Playing card, track history, activity log |
-| `dj_watcher` | 5s | Liquidsoap telnet (port 1234) | DJ badge, route lamps |
+| `dj_watcher` | 5s | radio-api `/api/now-playing` (`dj_connected`) | DJ badge, route lamps |
 | `icecast_poller` | 30s | Icecast `/status-json.xsl` | Stream uptime counter |
 | `listener_blinken_poller` | 100ms | `_radio_now` cache | Green LEDs 0-7 (1 per listener) |
 | `site_health_poller` | 60s | HTTP GET to monitored sites | Heartbeat cards, activity log |
@@ -71,7 +71,6 @@ Icecast / Liquidsoap
 
 - Python 3.11+
 - Icecast 2.x streaming server
-- Liquidsoap (optional — for live DJ detection via telnet)
 - A radio HTTP API that returns now-playing JSON (see [API contract](#radio-api-contract))
 - Linux host (pollers read `/proc/net/dev` and `/proc/net/wireless`)
 
@@ -123,8 +122,6 @@ All config is via environment variables (or `.env` file):
 | `EFFECT_STEP_SECS` | `0.25` | Pause between effect steps (paces gauge sweeps) |
 | `PANEL_DB` | `/home/nthmost/panel/panel.db` | SQLite database path |
 | `RADIO_API_URL` | `http://localhost:8081` | Radio control API (empty string disables radio features) |
-| `LIQUIDSOAP_HOST` | `localhost` | Liquidsoap telnet host |
-| `LIQUIDSOAP_PORT` | `1234` | Liquidsoap telnet port |
 | `ICECAST_URL` | `http://localhost:8000/status-json.xsl` | Icecast status endpoint |
 | `ICECAST_STREAM_URL` | `http://localhost:8000/stream.ogg` | Icecast stream (proxied at `/stream`) |
 | `WIFI_INTERFACE` | `wlo1` | Network interface for WiFi signal monitoring |
@@ -152,7 +149,7 @@ When `genre_override` is set (e.g. `{"genre": "Dubstep", "subgenre": "Deep"}`), 
 
 ### Live DJ detection
 
-The panel opens a TCP connection to Liquidsoap's telnet server and sends `input.harbor.status`. If your Liquidsoap config uses a different input name, update `dj_watcher()` in `panel/main.py`.
+Live-DJ state comes from radio-api's `/api/now-playing` (`dj_connected`, `dj_client_ip`), which liquidsoap keeps current by pushing harbor connect/disconnect events. The panel never talks to liquidsoap's telnet port.
 
 If you don't use Liquidsoap, remove the `dj_watcher()` call from `lifespan()` — everything else will still work.
 

@@ -26,8 +26,6 @@ PANEL_DIR     = os.path.dirname(os.path.abspath(__file__))
 
 # Radio integration (disabled if RADIO_API_URL is empty string)
 RADIO_API_URL      = os.getenv("RADIO_API_URL", "http://localhost:8081")
-LIQUIDSOAP_HOST    = os.getenv("LIQUIDSOAP_HOST", "localhost")
-LIQUIDSOAP_PORT    = int(os.getenv("LIQUIDSOAP_PORT", "1234"))
 RADIO_HISTORY_MAX  = 50
 TICKER_MAX         = 200
 ICECAST_URL        = os.getenv("ICECAST_URL", "http://localhost:8000/status-json.xsl")
@@ -112,25 +110,6 @@ _dj_state: dict = {"connected": False, "client": None}
 _stream_start_ts: float = 0.0
 _prev_listeners: int = -1
 _prev_genre_active: object = None  # None = not yet initialized
-
-async def _liquidsoap_cmd(cmd: str) -> str:
-    """Send one command to Liquidsoap telnet, return first response line."""
-    try:
-        reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(LIQUIDSOAP_HOST, LIQUIDSOAP_PORT), timeout=2.0
-        )
-        writer.write(f"{cmd}\nquit\n".encode())
-        await writer.drain()
-        raw = await asyncio.wait_for(reader.read(2048), timeout=2.0)
-        writer.close()
-        try:
-            await writer.wait_closed()
-        except Exception:
-            pass
-        lines = raw.decode(errors="replace").strip().splitlines()
-        return lines[0].strip() if lines else ""
-    except Exception:
-        return ""
 
 async def radio_poller():
     """Poll radio API; detect track changes and source switches."""
