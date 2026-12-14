@@ -890,6 +890,7 @@ function initBlinken() {
 function blink(channel, color) {
   const led = document.getElementById(`led-${channel}`);
   if (!led) return;
+  if (led.classList.contains('steady')) return;   // listener LEDs stay steadily lit
   clearTimeout(blinkTimers[channel]);
   led.classList.add('on');
   led.style.setProperty('--blinken-active', colorToVar(color));
@@ -1650,6 +1651,20 @@ function connectSSE() {
   es.addEventListener('blink', e => {
     const d = JSON.parse(e.data);
     blink(d.channel, d.color || 'amber');
+  });
+
+  // Listener count -> LEDs 0-7 steadily lit (no blink/decay, so no flashing)
+  es.addEventListener('listeners', e => {
+    const n = JSON.parse(e.data).count || 0;
+    for (let ch = 0; ch < 8; ch++) {
+      const led = document.getElementById(`led-${ch}`);
+      if (!led) continue;
+      const lit = ch < n;
+      if (lit === led.classList.contains('steady')) continue;
+      clearTimeout(blinkTimers[ch]);
+      led.classList.remove('on');
+      led.classList.toggle('steady', lit);
+    }
   });
 
   es.addEventListener('blink_batch', e => {

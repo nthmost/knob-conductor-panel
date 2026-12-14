@@ -567,17 +567,21 @@ async def net_blinken_poller():
 
 
 async def listener_blinken_poller():
-    """Blink LEDs 0-7 based on active listener count (green, steady).
+    """Listener count -> steady-lit LEDs 0-7 on rack A (green).
 
-    Blinks ALL active listener LEDs each tick so they appear steadily lit.
-    Interval is shorter than the theme's blink decay so LEDs never go dark.
+    Sends a "listeners" event when the count changes, and again every 5s so a
+    freshly loaded page catches up. The page lights LEDs 0..n-1 steadily. (Used to
+    re-send blinks every 100ms against a 120ms decay, so any delivery jitter made
+    the "steady" LEDs flash.)
     """
+    last, last_sent = None, 0.0
     while True:
         listeners = min(8, _radio_now.get("listeners", 0))
-        if listeners > 0:
-            blinks = [{"channel": ch, "color": "green"} for ch in range(listeners)]
-            await broker.broadcast("blink_batch", {"blinks": blinks})
-        await asyncio.sleep(0.1)
+        now = time.time()
+        if listeners != last or now - last_sent >= 5:
+            await broker.broadcast("listeners", {"count": listeners})
+            last, last_sent = listeners, now
+        await asyncio.sleep(0.5)
 
 
 # ---------------------------------------------------------------------------

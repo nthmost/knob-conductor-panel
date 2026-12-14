@@ -93,6 +93,13 @@ html, body {
   background: var(--blinken-active);
   box-shadow: var(--blinken-glow);
 }
+/* listener LEDs: steadily lit, no transition/flicker */
+.blinken-led.steady {
+  background: var(--lamp-on-green);
+  box-shadow: 0 0 6px var(--lamp-on-green);
+  transition: none;
+  animation: none;
+}
 .blinken-labels {
   display: flex; gap: 0.4rem; margin-top: 0.3rem;
 }
