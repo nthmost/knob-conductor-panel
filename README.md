@@ -16,6 +16,7 @@ Live at **knob.nthmost.net**
 - **Genre Mode** — green pulsing badge in now-playing card, program bar shows active genre, lamp indicator in STREAM section; controllable from `/control` panel
 - **Listener LEDs** — channels 0-7 on rack A glow green, one LED per active listener
 - **Activity monitor** — scrolling log of track changes, DJ events, space open/closed, infrastructure alerts, and panel effect events
+- **Cover Art** — album art for the playing track (embedded picture, or a cover image in its folder), first box in the instruments row; shows NO ART when there is none
 - **Entropy scope** — Lissajous oscilloscope reflecting composite system activity (CPU, memory, event velocity, listeners, DJ status)
 - **Site health heartbeats** — three-tier monitoring of noisebridge.net and noisebridge.eu (UP / IMPACTED / DOWN) with ECG-style waveforms
 - **WiFi signal monitor** — signal quality bars from `/proc/net/wireless`
