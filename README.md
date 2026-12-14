@@ -238,6 +238,7 @@ On those hosts, reducing the work (`?fps`, `?bg`) matters more than moving it.
 | `GET /events` | SSE stream (all real-time updates) |
 | `GET /api/radio` | Now-playing + DJ status + stream start time |
 | `GET /api/radio/history` | Last 50 tracks |
+| `GET /api/cover/{cover_key}` | Cover art for a recent track (JPEG, ≤400 px; `cover_key` is in `/api/radio`). Embedded picture (ID3/FLAC/MP4/Ogg) via mutagen, else `cover`/`folder`/`front`/`album`.jpg/png in the track's folder; 404 if none. The panel needs read access to the music files. |
 | `GET /api/state` | All instruments + ticker log |
 | `GET /api/sysmetrics` | CPU %, memory %, event velocity |
 | `GET /api/entropy` | Current entropy value (0-1) |

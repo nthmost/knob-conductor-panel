@@ -511,6 +511,77 @@
     margin-top: 3px;
   }
 
+  /* ── Cover art (same bezel as the FlaschenTaschen display) ── */
+  #cover-section {
+    display: flex;
+    justify-content: flex-start;
+    padding: 0 0 0.25rem;
+  }
+  #cover-frame {
+    background: #02020a;
+    border: 1px solid #0a1a2a;
+    padding: 2px;
+  }
+  #cover-bezel {
+    position: relative;
+    background: #010108;
+    border: 2px solid #0d2030;
+    border-radius: 8px;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow:
+      inset 0 0 20px rgba(0,229,255,0.03),
+      0 0 15px rgba(0,229,255,0.05);
+  }
+  #cover-label-top {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.5rem;
+    letter-spacing: 0.25em;
+    color: #1a4a5a;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  #cover-window {
+    position: relative;
+    width: 210px;
+    height: 210px;
+    background: #000;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  #cover-img {
+    display: none;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  #cover-window.has-art #cover-img { display: block; }
+  #cover-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 0.25em;
+    color: #0d2535;
+  }
+  #cover-window.has-art #cover-empty { display: none; }
+  #cover-label-bottom {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.45rem;
+    letter-spacing: 0.2em;
+    color: #0d2535;
+    margin-top: 3px;
+    max-width: 210px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* ── Recently played entries ── */
   #ticker-label {
     font-family: 'Share Tech Mono', monospace;
@@ -737,6 +808,19 @@
             <div id="ft-scope-label-top">FLASCHENTASCHEN</div>
             <canvas id="ft-canvas" width="270" height="210"></canvas>
             <div id="ft-scope-label-bottom">45 x 35</div>
+          </div>
+        </div>
+      </div>
+      <!-- Cover art for the playing track -->
+      <div id="cover-section">
+        <div id="cover-frame">
+          <div id="cover-bezel">
+            <div id="cover-label-top">COVER ART</div>
+            <div id="cover-window">
+              <img id="cover-img" alt="">
+              <div id="cover-empty">NO ART</div>
+            </div>
+            <div id="cover-label-bottom">—</div>
           </div>
         </div>
       </div>
@@ -2216,6 +2300,8 @@ function applyRadioData(d) {
   const djBadge  = document.getElementById('np-dj-badge');
   const indicator = document.getElementById('np-playing-indicator');
 
+  setCoverArt(d.cover_key || '', artist, title);
+
   if (artistEl) artistEl.textContent = artist || '—';
   if (titleEl)  titleEl.textContent  = title;
   if (badgeEl)  badgeEl.textContent  = source || 'AUTODJ';
@@ -2238,6 +2324,25 @@ function applyRadioData(d) {
   tickCountdown();
 }
 applyRadioData._lastTrack = '';
+
+// Cover art box: /api/cover/<key> is the playing file's art (404 if none).
+// Only touches the DOM when the track (key) changes.
+function setCoverArt(key, artist, title) {
+  if (key === setCoverArt._key) return;
+  setCoverArt._key = key;
+  const win = document.getElementById('cover-window');
+  const img = document.getElementById('cover-img');
+  const cap = document.getElementById('cover-label-bottom');
+  if (!win || !img) return;
+  if (cap) cap.textContent = artist ? `${artist} — ${title}` : (title || '—');
+  win.classList.remove('has-art');
+  img.removeAttribute('src');
+  if (!key) return;
+  img.onload  = () => { if (setCoverArt._key === key) win.classList.add('has-art'); };
+  img.onerror = () => { if (setCoverArt._key === key) win.classList.remove('has-art'); };
+  img.src = `/api/cover/${key}`;
+}
+setCoverArt._key = null;
 
 async function updateRadio() {
   try {

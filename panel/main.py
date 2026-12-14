@@ -5,19 +5,22 @@ SSE + SQLite state, instrument auto-registration, in-process panel effects
 Radio now-playing poller, play history, DJ takeover detection
 """
 import asyncio
+import base64
 import hashlib
+import io
 import json
 import os
 import re
 import sqlite3
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 import effects
 
@@ -124,6 +127,7 @@ async def radio_poller():
                     f"{RADIO_API_URL}/api/now-playing", timeout=3.0
                 )
                 data = resp.json()
+                data["cover_key"] = _register_cover(data.get("filepath"))
                 _radio_now = data
 
                 listeners = data.get("listeners", 0)
@@ -928,6 +932,99 @@ async def events(request: Request):
 async def get_radio():
     return {**_radio_now, "dj": _dj_state, "stream_start_ts": _stream_start_ts}
 
+# ---------------------------------------------------------------------------
+# Cover art — from the playing file's embedded picture, else a cover image in
+# its folder. Served only for tracks the poller has seen, by an opaque key
+# (sha1 of the path), so the endpoint can't be used to read arbitrary files.
+# Downscaled to COVER_PX JPEG: embedded art is often 1500-3000 px, which is
+# wasted decode work for the kiosk.
+# ---------------------------------------------------------------------------
+
+COVER_PX = 400
+COVER_FOLDER_NAMES = ("cover", "folder", "front", "album", "albumart")
+_cover_paths: "OrderedDict[str, str]" = OrderedDict()            # key -> filepath (recent tracks)
+_cover_cache: "OrderedDict[str, bytes | None]" = OrderedDict()   # key -> jpeg bytes / None
+
+def _register_cover(filepath):
+    if not filepath:
+        return None
+    key = hashlib.sha1(filepath.encode()).hexdigest()[:16]
+    _cover_paths[key] = filepath
+    _cover_paths.move_to_end(key)
+    while len(_cover_paths) > 64:
+        _cover_paths.popitem(last=False)
+    return key
+
+def _embedded_cover(path):
+    import mutagen
+    from mutagen.flac import Picture
+    f = mutagen.File(path)
+    if f is None:
+        return None
+    tags = f.tags
+    if tags is not None and hasattr(tags, "getall"):                 # ID3 (mp3)
+        pics = tags.getall("APIC")
+        if pics:
+            front = [p for p in pics if p.type == 3]
+            return (front or pics)[0].data
+    if getattr(f, "pictures", None):                                 # FLAC
+        return f.pictures[0].data
+    if tags is not None:
+        if "covr" in tags:                                           # MP4/M4A
+            return bytes(tags["covr"][0])
+        if "metadata_block_picture" in tags:                         # Ogg/Opus
+            return Picture(base64.b64decode(tags["metadata_block_picture"][0])).data
+    return None
+
+def _folder_cover(path):
+    d = os.path.dirname(path)
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return None
+    for n in sorted(names):
+        stem, ext = os.path.splitext(n.lower())
+        if stem in COVER_FOLDER_NAMES and ext in (".jpg", ".jpeg", ".png", ".webp"):
+            with open(os.path.join(d, n), "rb") as fh:
+                return fh.read()
+    return None
+
+def _load_cover(path):
+    from PIL import Image
+    raw = None
+    try:
+        raw = _embedded_cover(path)
+    except Exception:
+        pass
+    if not raw:
+        raw = _folder_cover(path)
+    if not raw:
+        return None
+    try:
+        im = Image.open(io.BytesIO(raw))
+        im = im.convert("RGB")
+        im.thumbnail((COVER_PX, COVER_PX))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=85)
+        return out.getvalue()
+    except Exception:
+        return None
+
+@app.get("/api/cover/{key}")
+async def api_cover(key: str):
+    if key not in _cover_cache:
+        path = _cover_paths.get(key)
+        if path is None:
+            return Response(status_code=404)
+        _cover_cache[key] = await run_in_threadpool(_load_cover, path)
+        while len(_cover_cache) > 32:
+            _cover_cache.popitem(last=False)
+    data = _cover_cache[key]
+    if data is None:
+        return Response(status_code=404, headers={"Cache-Control": "max-age=300"})
+    return Response(data, media_type="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
 @app.get("/api/radio/history")
 async def get_radio_history():
     return list(_radio_history)
@@ -946,6 +1043,7 @@ async def api_discovery():
         "radio_api_spec": f"{RADIO_API_URL}/api/spec" if RADIO_API_URL else None,
         "panel_endpoints": {
             "GET /api/radio": "Current now-playing state (aggregated)",
+            "GET /api/cover/{cover_key}": "Album art (JPEG, <=400px) for a recent track; cover_key comes from /api/radio. 404 if none",
             "GET /api/radio/history": "Last 50 tracks played",
             "GET /api/state": "All panel instruments and activity log",
             "GET /api/sysmetrics": "CPU, memory, event velocity",
