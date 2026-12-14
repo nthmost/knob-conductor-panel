@@ -214,14 +214,19 @@ async def radio_poller():
             await asyncio.sleep(3)
 
 async def dj_watcher():
-    """Watch Liquidsoap harbor for live DJ connect/disconnect."""
+    """Watch for live DJ connect/disconnect.
+
+    Reads dj_connected / dj_client_ip from the now-playing data radio_poller
+    already fetches every 3s (radio-api -> nowplaying, which asks the harbor),
+    instead of opening its own Liquidsoap telnet connection every 5s.
+    """
     global _dj_state
 
     while True:
-        status = await _liquidsoap_cmd("input.harbor.status")
+        is_connected = bool(_radio_now.get("dj_connected"))
+        ip = _radio_now.get("dj_client_ip")
+        status = f"source client connected from {ip}" if ip else ("connected" if is_connected else None)
         was_connected = _dj_state["connected"]
-        # Liquidsoap returns "no source client connected" when idle
-        is_connected = bool(status) and status != "no source client connected"
 
         if is_connected and not was_connected:
             _dj_state = {"connected": True, "client": status}
