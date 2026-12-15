@@ -1,4 +1,4 @@
-# knob-conductor-panel
+# knob-panel
 
 A real-time radio station monitoring panel built on FastAPI. Designed for display on a dedicated screen at the station — no mouse or keyboard required.
 
@@ -80,8 +80,8 @@ Icecast / Liquidsoap
 ### 1. Install the panel
 
 ```bash
-git clone https://github.com/nthmost/knob-conductor-panel
-cd knob-conductor-panel
+git clone https://github.com/nthmost/knob-panel
+cd knob-panel
 
 python3 -m venv panel-env
 source panel-env/bin/activate
@@ -111,7 +111,7 @@ See [docs/apache-proxy.md](docs/apache-proxy.md) to proxy through Apache with Le
 
 ### 5. Continuous deployment (optional)
 
-`deploy.sh` runs via cron every minute on the host (expects the clone at `/home/nthmost/projects/git/knob-conductor-panel` with its venv at `venv/` inside it; override with `VENV=`) — pulls `origin/main`, restarts the service if there are new commits, and reinstalls deps if `requirements.txt` changed.
+`deploy.sh` runs via cron every minute on the host (expects the clone at `/home/nthmost/projects/git/knob-panel` with its venv at `venv/` inside it; override with `VENV=`) — pulls `origin/main`, restarts the service if there are new commits, and reinstalls deps if `requirements.txt` changed.
 
 ## Configuration
 
@@ -278,7 +278,7 @@ All instrument endpoints accept an optional `_meta` object: `{"label": "...", "s
 ## Project structure
 
 ```
-knob-conductor-panel/
+knob-panel/
   panel/
     main.py                       # FastAPI app + background pollers
     effects.py                    # Panel effects + their schedule

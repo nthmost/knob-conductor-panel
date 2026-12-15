@@ -5,7 +5,7 @@ and the KNOB Radio Control API (nbradio). Both systems are deployed on
 beyla but are independent repos that can run separately.
 
 **Radio API repo:** `github.com/nthmost/nbradio`
-**Panel repo:** `github.com/nthmost/knob-conductor-panel`
+**Panel repo:** `github.com/nthmost/knob-panel`
 
 **Self-documenting:** The radio API serves a full OpenAPI 3.0 spec at
 `GET /api/spec` and a human-readable endpoint index at `GET /`.
@@ -110,7 +110,7 @@ The panel polls Icecast directly for stream metadata:
 
 When changing the radio API response shape:
 
-1. Update this contract document in knob-conductor-panel
+1. Update this contract document in knob-panel
 2. Update the OpenAPI spec in radio_api.py (`OPENAPI_SPEC`)
 3. Ensure backward compatibility (add fields, don't remove or rename)
 

@@ -14,7 +14,7 @@ It renders a real-time radio/infra dashboard, accepts external systems
 pushing instrument state via `/api/<kind>/{id}`, and broadcasts changes
 to connected browsers over SSE (`/events`).
 
-- **Repo:** https://github.com/nthmost/knob-conductor-panel
+- **Repo:** https://github.com/nthmost/knob-panel
 - **Backend:** `panel/main.py` (single-file FastAPI app, ~1200 lines)
 - **Frontend:** `panel/templates/index.html` (single-file canvas + JS)
 - **Static:** `panel/static/{base.css, themes/<name>.css, og-image.svg, …}`
@@ -29,11 +29,11 @@ must not confuse with the live one:**
 
 | What | Where on beyla |
 |---|---|
-| Live source code | `/home/nthmost/projects/git/knob-conductor-panel/panel/` (yes, the git clone itself — not a build artifact) |
+| Live source code | `/home/nthmost/projects/git/knob-panel/panel/` (yes, the git clone itself — not a build artifact) |
 | Live systemd unit | **`knob-panel.service`** (NOT `panel.service` — the latter is a stale orphan from a prior setup) |
 | Live SQLite DB | **`/home/nthmost/panel-data/panel.db`** (NOT `/home/nthmost/panel/panel.db` — the latter is a stale leftover, same name different dir) |
 | Env override | `Environment=PANEL_DB=/home/nthmost/panel-data/panel.db` in the unit |
-| Continuous deploy | `~/projects/git/knob-conductor-panel/deploy.sh` runs every minute via cron — `git pull`s `origin/main`, and `systemctl restart knob-panel.service` if HEAD moved |
+| Continuous deploy | `~/projects/git/knob-panel/deploy.sh` runs every minute via cron — `git pull`s `origin/main`, and `systemctl restart knob-panel.service` if HEAD moved |
 
 **Workflow for code changes:**
 1. Edit, commit, push to `origin/main` of the repo
@@ -156,7 +156,7 @@ You'll see every API hit + every state change.
 
 | Symptom | Likely cause |
 |---|---|
-| You edited `~/panel/main.py` on beyla, nothing changed | That's the stale dir. Edit `~/projects/git/knob-conductor-panel/panel/main.py` (or push to repo, deploy.sh auto-deploys). |
+| You edited `~/panel/main.py` on beyla, nothing changed | That's the stale dir. Edit `~/projects/git/knob-panel/panel/main.py` (or push to repo, deploy.sh auto-deploys). |
 | You changed a widget's section, it snapped back | An external pusher re-registers with the old section. Fix the pusher (`panel/effects.py` or external script). |
 | Widget disappeared but came back | Same as above — something is re-POSTing the widget every N seconds. |
 | `panel.service` won't stay up | That's the orphan unit. Stop/disable it. The live one is `knob-panel.service`. |

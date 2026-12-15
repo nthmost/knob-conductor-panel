@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Continuous deploy script for knob-conductor-panel on beyla
+# Continuous deploy script for knob-panel on beyla
 # Called by cron every minute — pulls latest main, restarts if changed
 set -euo pipefail
 
-REPO=/home/nthmost/projects/git/knob-conductor-panel
+REPO=/home/nthmost/projects/git/knob-panel
 VENV=${VENV:-$REPO/venv}
 SERVICE=knob-panel.service
 LOGFILE=/home/nthmost/panel-deploy.log

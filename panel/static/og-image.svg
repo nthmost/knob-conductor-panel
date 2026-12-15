@@ -116,6 +116,6 @@
   <line x1="60" y1="560" x2="1140" y2="560" stroke="#0a2a3a" stroke-width="1"/>
 
   <!-- Footer -->
-  <text x="60" y="585" font-family="monospace" font-size="12" letter-spacing="3" fill="#0a2a3a">github.com/nthmost/knob-conductor-panel</text>
+  <text x="60" y="585" font-family="monospace" font-size="12" letter-spacing="3" fill="#0a2a3a">github.com/nthmost/knob-panel</text>
   <text x="1140" y="585" font-family="monospace" font-size="12" letter-spacing="2" fill="#0a2a3a" text-anchor="end">FASTAPI  ·  NOISEBRIDGE</text>
 </svg>

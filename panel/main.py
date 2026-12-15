@@ -1055,7 +1055,7 @@ async def api_discovery():
             "GET /events": "SSE stream of all real-time updates",
             "GET /stream": "Icecast audio stream proxy (audio/ogg)",
         },
-        "source": "https://github.com/nthmost/knob-conductor-panel",
+        "source": "https://github.com/nthmost/knob-panel",
         "radio_source": "https://github.com/nthmost/nbradio",
         "llm_dev_guide": "/llms.txt — read this first if you are an LLM trying to MODIFY this panel (not just call its API). Covers deploy paths, the instrument-registration gotcha, and the orphan-service trap.",
         "control_panel": "/control — interactive control panel for genre mode, "
